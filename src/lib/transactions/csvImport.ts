@@ -37,7 +37,8 @@ export async function insertImportRows(
     payload.push({
       user_id: userId,
       account_id: row.accountId,
-      category_id: await resolveCategory(row.categoryName),
+      category_id:
+        row.categoryId !== undefined ? row.categoryId : await resolveCategory(row.categoryName),
       date: row.date,
       merchant: row.merchant,
       memo: row.memo ?? null,
@@ -48,6 +49,7 @@ export async function insertImportRows(
       country: row.country ?? null,
       city: row.city ?? null,
       source: row.source,
+      transaction_type: row.transactionType ?? "expense",
       dedupe_hash: row.dedupeHash,
       import_batch_id: batchId,
     });

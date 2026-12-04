@@ -1,4 +1,4 @@
-import type { NormalizedTransaction } from "@/types/transaction";
+import type { NormalizedTransaction, TransactionType } from "@/types/transaction";
 import { computeDedupeHash } from "./dedupeHash";
 
 export interface ImportRow {
@@ -13,6 +13,13 @@ export interface ImportRow {
   country?: string;
   city?: string;
   categoryName?: string;
+  /**
+   * 取込前に確定済みのカテゴリID(アプリの書き出し形式)。指定があれば
+   * categoryName からの名前引きはせず、これをそのまま使う(null は未分類)。
+   */
+  categoryId?: string | null;
+  /** 省略時は支出(カード会社のCSVは支出のみ) */
+  transactionType?: TransactionType;
   source: "csv_import";
   dedupeHash: string;
 }

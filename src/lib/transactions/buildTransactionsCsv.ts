@@ -19,7 +19,8 @@ const TYPE_LABEL: Record<TransactionType, string> = {
   income: "収入",
 };
 
-const HEADER = [
+// 取り込み(src/lib/importers/appExport.ts)でも同じ見出しで判定するため公開する。
+export const TRANSACTIONS_CSV_HEADER = [
   "日付",
   "種別",
   "支払い先",
@@ -31,7 +32,7 @@ const HEADER = [
   "国",
   "メモ",
   "取込元",
-];
+] as const;
 
 function escapeCsvField(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
@@ -43,7 +44,7 @@ function escapeCsvField(value: string): string {
  * 全フィールドをダブルクォートで囲む。
  */
 export function buildTransactionsCsv(rows: ExportableTransaction[]): string {
-  const lines = [HEADER.map(escapeCsvField).join(",")];
+  const lines = [TRANSACTIONS_CSV_HEADER.map(escapeCsvField).join(",")];
 
   for (const row of rows) {
     lines.push(

@@ -3,6 +3,8 @@ import { resolveImportAccountId } from "@/lib/accounts/supabaseImportAccount";
 import { applyCategoryInference } from "@/lib/categories/applyCategoryInference";
 import { accountMetaForAdapter } from "@/lib/importers/accountMeta";
 import type { ParseCsvResult } from "@/lib/importers";
+import type { MatchedAppExportRow } from "@/lib/importers/matchAppExportRows";
+import { buildAppExportImportRows } from "./buildAppExportImportRows";
 import { buildImportRows } from "./buildImportRows";
 import { insertImportRows, type ImportOutcome } from "./csvImport";
 import { createImportBatch, updateImportBatchRowCount } from "./importBatch";
@@ -17,7 +19,7 @@ import { createImportBatch, updateImportBatchRowCount } from "./importBatch";
 export async function runCsvImport(
   supabase: SupabaseClient,
   userId: string,
-  parsed: ParseCsvResult,
+  parsed: Extract<ParseCsvResult, { kind: "card" }>,
   fileName: string,
 ): Promise<ImportOutcome> {
   const meta = accountMetaForAdapter(parsed.adapter.id);
@@ -36,4 +38,28 @@ export async function runCsvImport(
   await updateImportBatchRowCount(supabase, batchId, outcome.insertedCount);
 
   return outcome;
+}
+
+/**
+ * アプリの書き出し形式のCSVを取り込む。口座・カテゴリは取込前の確認画面で
+ * 既存のものと突き合わせ済み(matchAppExportRows)で、ここでは新しく作らない。
+ * 取込バッチは口座1つに紐づくため、口座ごとにバッチを作って投入する。
+ */
+export async function runAppExportImport(
+  supabase: SupabaseClient,
+  userId: string,
+  matched: MatchedAppExportRow[],
+  fileName: string,
+): Promise<ImportOutcome> {
+  const total: ImportOutcome = { insertedCount: 0, duplicateCount: 0 };
+
+  for (const [accountId, rows] of buildAppExportImportRows(matched)) {
+    const batchId = await createImportBatch(supabase, userId, accountId, fileName);
+    const outcome = await insertImportRows(supabase, userId, rows, batchId);
+    await updateImportBatchRowCount(supabase, batchId, outcome.insertedCount);
+    total.insertedCount += outcome.insertedCount;
+    total.duplicateCount += outcome.duplicateCount;
+  }
+
+  return total;
 }

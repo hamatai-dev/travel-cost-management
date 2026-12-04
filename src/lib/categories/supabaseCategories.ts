@@ -76,3 +76,20 @@ export async function resolveCategoryIdByName(
     },
   });
 }
+
+/**
+ * CSV取込前の名前の突き合わせ用に、このユーザーが使えるカテゴリを非表示分も含めて引く
+ * (非表示にしたカテゴリも、名前を指定されたら既存のものとして扱う)。
+ */
+export async function fetchCategoriesForMatching(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<Pick<Category, "id" | "name" | "kind" | "user_id">[]> {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id, name, kind, user_id")
+    .or(`user_id.eq.${userId},user_id.is.null`);
+
+  if (error) throw new Error(`カテゴリの取得に失敗しました: ${error.message}`);
+  return data ?? [];
+}

@@ -94,4 +94,36 @@ describe("insertImportRows", () => {
       expect(row.import_batch_id).toBe("batch-42");
     }
   });
+
+  it("Given 種別を持たないカード会社の行, When insertImportRows を呼ぶ, Then transaction_type は支出(expense)として送る", async () => {
+    // Given
+    const { supabase, upsert } = mockSupabase([{ id: "1" }]);
+
+    // When
+    await insertImportRows(supabase, "user-1", [makeRow()], "batch-1");
+
+    // Then
+    expect(upsert.mock.calls[0][0][0].transaction_type).toBe("expense");
+  });
+
+  it("Given 収入で、カテゴリIDが確定済みの行(アプリの書き出し形式), When insertImportRows を呼ぶ, Then 収入として送り、カテゴリは名前で引き直さずそのIDを使う", async () => {
+    // Given
+    const { supabase, upsert, from } = mockSupabase([{ id: "1" }, { id: "2" }]);
+    const rows = [
+      makeRow({ transactionType: "income", categoryId: "cat-income", categoryName: "別名" }),
+      makeRow({ dedupeHash: "h2", categoryId: null, categoryName: "おやつ" }),
+    ];
+
+    // When
+    await insertImportRows(supabase, "user-1", rows, "batch-1");
+
+    // Then
+    const [payload] = upsert.mock.calls[0];
+    expect(payload[0].transaction_type).toBe("income");
+    expect(payload[0].category_id).toBe("cat-income");
+    expect(payload[1].category_id).toBeNull();
+    // categories テーブルは引かない(transactions への upsert の1回だけ)
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(from).toHaveBeenCalledWith("transactions");
+  });
 });
